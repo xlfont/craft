@@ -73,9 +73,14 @@ class Font
       # 字寬的變化: HVAR 優先 ( 有的字型 gvar 不含 phantom 點的變化量 )
       @hvar = if t.HVAR => parse-hvar(t.HVAR) else null
     # 字碼 -> gid
+    # 字碼 -> gid: cmap 表, 沒有 ( 或是空的, 例: @xlfont/load 合併的分割字型 ) 時由各字形的字碼收集
     @cmap = {}
     if (m = @otf.tables.cmap and @otf.tables.cmap.glyphIndexMap) => for k, v of m => @cmap[k] = v
-    else for i from 0 til @count => for u in (@otf.glyphs.get(i).unicodes or []) => @cmap[u] ?= i
+    if !Object.keys(@cmap).length
+      for i from 0 til @count
+        g = try @otf.glyphs.get(i) catch => null
+        if !g => continue
+        for u in (g.unicodes or []) ++ (if g.unicode? => [g.unicode] else []) => @cmap[u] ?= i
     # 名稱 ( 英文 )
     @names = if @raw and t.name => (recs = parse-name t.name; {[k, name-text(recs, id)] for k, id of {copyright: 0, family: 1, style: 2, version: 5, designer: 9, license: 13, licenseURL: 14, description: 10}})
     else {[k, ((@otf.names[k2] or {}).en or '')] for k, k2 of {copyright: \copyright, family: \fontFamily, style: \fontSubfamily, version: \version, designer: \designer, license: \license, licenseURL: \licenseURL, description: \description}}
@@ -245,6 +250,8 @@ assemble = (font, out, {name, loc, codes, want}) ->
   hv = new DataView head.buffer
   secs = Math.floor(Date.now! / 1000) + 2082844800
   hv.setUint32 28, Math.floor(secs / 4294967296); hv.setUint32 32, secs .>>>. 0
+  # 建立時間: 重建的 head ( 沒有原本的檔案 ) 是 0, 用修改時間
+  if !hv.getUint32(20) and !hv.getUint32(24) => hv.setUint32 20, Math.floor(secs / 4294967296); hv.setUint32 24, secs .>>>. 0
   hv.setInt16 36, bb.0; hv.setInt16 38, bb.1; hv.setInt16 40, bb.2; hv.setInt16 42, bb.3
   hv.setInt16 50, 1
   hv.setInt16 52, 0

@@ -41,7 +41,8 @@ for job in json.load(open(sys.argv[1])):
     hv = hvar_advances(job['src'], job['loc']) if 'fvar' in TTFont(job['src']) else None
     r = ots.sanitize(job['out'], '/dev/null', capture_output=True)
     if r.returncode != 0: errs.append('OTS: ' + (r.stderr or r.stdout).decode().strip()[:300])
-    for t in ['GSUB', 'GPOS', 'GDEF', 'kern']:
+    # 由 opentype.js 的 Font 產生的不含版面的表
+    for t in ([] if job.get('fromOtf') else ['GSUB', 'GPOS', 'GDEF', 'kern']):
         if t in ref and t not in out: errs.append('missing ' + t)
     for t in ['fvar', 'gvar', 'HVAR', 'STAT', 'fpgm', 'prep']:
         if t in out: errs.append('still has ' + t)

@@ -2762,7 +2762,7 @@
     Font.displayName = 'Font';
     var prototype = Font.prototype, constructor = Font;
     function Font(src){
-      var u8, t, long, nh, r, i$, to$, i, ref$, m, k, yet$, v, j$, len$, u, ref1$, recs, id, k2;
+      var u8, t, long, nh, r, i$, to$, i, ref$, m, k, v, g, e, j$, len$, u, ref1$, recs, id, k2;
       if (src && src.glyphs && src.unitsPerEm) {
         this.otf = src;
         this.raw = null;
@@ -2809,17 +2809,23 @@
       }
       this.cmap = {};
       if (m = this.otf.tables.cmap && this.otf.tables.cmap.glyphIndexMap) {
-        for (k in yet$ = true, m) {
+        for (k in m) {
           v = m[k];
-          yet$ = false;
           this.cmap[k] = v;
-        } if (yet$) {
-          for (i$ = 0, to$ = this.count; i$ < to$; ++i$) {
-            i = i$;
-            for (j$ = 0, len$ = (ref$ = this.otf.glyphs.get(i).unicodes || []).length; j$ < len$; ++j$) {
-              u = ref$[j$];
-              (ref1$ = this.cmap)[u] == null && (ref1$[u] = i);
-            }
+        }
+      }
+      if (!Object.keys(this.cmap).length) {
+        for (i$ = 0, to$ = this.count; i$ < to$; ++i$) {
+          i = i$;
+          g = (fn$.call(this));
+          if (!g) {
+            continue;
+          }
+          for (j$ = 0, len$ = (ref$ = (g.unicodes || []).concat(g.unicode != null
+            ? [g.unicode]
+            : [])).length; j$ < len$; ++j$) {
+            u = ref$[j$];
+            (ref1$ = this.cmap)[u] == null && (ref1$[u] = i);
           }
         }
       }
@@ -2858,6 +2864,14 @@
           }
           return resultObj$;
         }.call(this));
+      function fn$(){
+        try {
+          return this.otf.glyphs.get(i);
+        } catch (e$) {
+          e = e$;
+          return null;
+        }
+      }
     }
     Font.prototype.variable = function(){
       return this.axes.length > 0;
@@ -3189,6 +3203,10 @@
     secs = Math.floor(Date.now() / 1000) + 2082844800;
     hv.setUint32(28, Math.floor(secs / 4294967296));
     hv.setUint32(32, secs >>> 0);
+    if (!hv.getUint32(20) && !hv.getUint32(24)) {
+      hv.setUint32(20, Math.floor(secs / 4294967296));
+      hv.setUint32(24, secs >>> 0);
+    }
     hv.setInt16(36, bb[0]);
     hv.setInt16(38, bb[1]);
     hv.setInt16(40, bb[2]);

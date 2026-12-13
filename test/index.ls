@@ -13,6 +13,7 @@ FONTS = [
   [\jost-default, 'web/static/assets/fonts/jost/Jost[wght].ttf', {}]
   [\jost-700, 'web/static/assets/fonts/jost/Jost[wght].ttf', {loc: {wght: 700}}]
   [\jost-subset, 'web/static/assets/fonts/jost/Jost[wght].ttf', {loc: {wght: 300}, codes: Array.from('Hello World fi').map(-> it.codePointAt 0)}]
+  [\jost-from-otf, 'web/static/assets/fonts/jost/Jost[wght].ttf', {from-otf: true, codes: Array.from('Hello World').map(-> it.codePointAt 0)}]
 ] ++ (process.env.FONTS or '').split(',').filter(-> it).map (f) -> [path.basename(f).replace(/\.\w+$/, ''), f, {}]
 
 identity = (cmds) -> cmds
@@ -20,13 +21,21 @@ jobs = []
 run = ([name, file, opt]) ->
   f = path.resolve root, file
   if !fs.exists-sync f => console.log "skip #name ( #file not found )"; return Promise.resolve!
-  font = xfcraft.open fs.read-file-sync(f)
+  buf = fs.read-file-sync f
+  # from-otf: 由 opentype.js 的 Font 產生 ( 沒有原本的檔案 ), cmap 拿掉 ( 同 @xlfont/load 合併的分割字型, 字碼只記在字形上 )
+  font = if opt.from-otf
+    otf = require(\@plotdb/opentype.js).parse buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength)
+    otf.tables.cmap = {glyphIndexMap: {}}
+    xfcraft.open otf
+  else xfcraft.open buf
   t0 = Date.now!
   xfcraft.make({font, effect: identity, name: {family: "Craft Test #name"}} <<< opt).then (r) ->
+    if !r.glyphs or r.size < 1000 => throw new Error "#name: empty font"
+    if r.errors.length => throw new Error "#name: #{r.errors.length} glyphs failed: #{JSON.stringify r.errors.slice(0, 3)}"
     o = path.join out, "#name.ttf"
     fs.write-file-sync o, Buffer.from(r.buffer)
     console.log "#name: #{r.glyphs} glyphs, #{Math.round(r.size / 1024)} KB, #{Date.now! - t0}ms -> #{path.relative root, o}"
-    jobs.push {name, src: f, out: o, loc: opt.loc or null, codes: opt.codes or null}
+    jobs.push {name, src: f, out: o, loc: opt.loc or null, codes: opt.codes or null, from-otf: !!opt.from-otf}
 FONTS.reduce(((p, x) -> p.then -> run x), Promise.resolve!)
   .then ->
     fs.write-file-sync path.join(out, 'jobs.json'), JSON.stringify(jobs, null, 1)
