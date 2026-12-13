@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# 把 demo 網站 ( web/ ) 發布到 GitHub Pages ( gh-pages 分支, https://xlfont.github.io/craft/ ).
+# 網站放在子目錄 /craft/ 下, 所以頁面裡的路徑都用相對路徑 ( 不要用 / 開頭 ).
+# 只複製頁面用到的檔案 ( web/static/assets/lib 裡的 main 是 symlink, 這裡複製成實體檔案 ).
+# 用法: ./pages ( 只產生到 .pages/ ), ./pages push ( 再推到 gh-pages )
+set -e
+./build
+echo "build site to .pages ..."
+rm -rf .pages
+mkdir -p .pages/css .pages/js
+B=./node_modules/.bin
+node -e "require('fs').writeFileSync('.pages/index.html', require('pug').renderFile('web/src/pug/index.pug'))"
+$B/lsc -cp --no-header web/src/ls/index.ls > .pages/js/index.js
+$B/stylus -p web/src/styl/index.styl > .pages/css/index.css
+# 頁面用到的檔案, 路徑同 web/static
+for f in \
+  assets/fonts/jost/Jost[wght].ttf assets/fonts/jost/OFL.txt \
+  assets/lib/@plotdb/opentype.js/main/dist/opentype.min.js \
+  assets/lib/pathkit-wasm/main/bin/pathkit.js assets/lib/pathkit-wasm/main/bin/pathkit.wasm \
+  assets/lib/paper/main/dist/paper-core.min.js \
+  assets/lib/@xlfont/craft/dev/index.js \
+  assets/lib/@xlfont/craft/dev/effects/pearl.js assets/lib/@xlfont/craft/dev/effects/hollow.js
+do
+  mkdir -p ".pages/$(dirname "$f")"
+  cp -L "web/static/$f" ".pages/$f"
+done
+# GitHub Pages 預設用 Jekyll, 會略過某些檔案; 關掉
+touch .pages/.nojekyll
+if [ "$1" == "push" ]; then
+  echo "push to gh-pages ..."
+  url=$(git remote get-url origin)
+  rev=$(git rev-parse --short HEAD)
+  cd .pages
+  git init -q -b gh-pages
+  git add -A
+  git commit -q -m "demo site from $rev"
+  git push -f "$url" gh-pages
+fi
+echo "done."

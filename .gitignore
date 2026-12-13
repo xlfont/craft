@@ -9,3 +9,4 @@ web/static/css
 test/out
 /context/shared
 .fedep
+.pages

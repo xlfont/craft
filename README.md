@@ -8,7 +8,7 @@ Remake fonts in the browser. `@xlfont/craft` reads a font, runs your own effect 
  - **partial fonts**: only the characters you need, plus the glyphs they can turn into through `GSUB`.
  - **tools for effects**: stroke, boolean operations, band clipping and rasterized coverage of outlines.
 
-See the demo with `npm start` after `npm install` ( `./build` first ).
+Try it in the [demo](https://xlfont.github.io/craft/), or run it locally with `npm start` after `npm install` ( `./build` first ). `./pages push` publishes the demo to GitHub Pages ( `gh-pages` branch ).
 
 
 ## Installation
