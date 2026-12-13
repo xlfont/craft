@@ -1,0 +1,87 @@
+doctype html
+html
+  head
+    meta(charset="utf-8")
+    meta(name="viewport",content="width=device-width, initial-scale=1")
+    title @xlfont/craft - remake fonts in the browser
+    meta(name="description",content="@xlfont/craft reads a font, runs your own effect on every glyph and writes the result back as a working font file, all in the browser.")
+    link(rel="stylesheet",href="css/index.css")
+  body
+    .wrap
+      header
+        h1 @xlfont/craft
+        p.lead Remake fonts in the browser: run your own effect on every glyph and write the result back as a working font file. Kerning, ligatures and other OpenType features of the original font are kept.
+
+      section.demo
+        .row
+          label.field
+            span Font
+            .font-pick
+              select#font-src
+                option(value="sample") Jost ( variable, wght 100 - 900 )
+                option(value="upload") Upload a .ttf / .otf ...
+              input#font-file(type="file",accept=".ttf,.otf",hidden)
+          label.field
+            span Effect
+            select#effect
+        #axes.row
+        #params.row
+        label.field.full
+          span Preview text
+          input#text(type="text",value="Craft Any Font")
+        #preview.preview
+        .row.make
+          label.check
+            input#subset(type="checkbox",checked)
+            |  Only the preview text and ASCII ( faster, smaller )
+          button#make Make font
+          span#status
+        #result.result(hidden)
+          textarea#try(rows="2",spellcheck="false") Craft Any Font
+          a#download(download) Download
+
+      section
+        h2 Usage
+        p Load #[code opentype.js] ( #[code @plotdb/opentype.js] ) and #[code @xlfont/craft]. Effects that use the path tools also need #[code pathkit.js] ( stroke ) and #[code paper-core.js] ( boolean operations ).
+        pre.
+          &lt;script src="opentype.min.js"&gt;&lt;/script&gt;
+          &lt;script src="pathkit.js"&gt;&lt;/script&gt;
+          &lt;script src="paper-core.min.js"&gt;&lt;/script&gt;
+          &lt;script src="@xlfont/craft/index.min.js"&gt;&lt;/script&gt;
+        p An effect is a function from an outline to a new outline. Outlines are lists of path commands ( #[code M L Q C Z], font units, y up ), the same as #[code opentype.js].
+        pre.
+          await xfcraft.init({wasm: "/path/to/pathkit-wasm/"});
+          var font = xfcraft.open(arrayBuffer);        // ttf or otf
+          var ret = await xfcraft.make({
+            font: font,
+            effect: function(cmds, ctx) {               // ctx: {upm, adv, gid, code, p ( params )}
+              return xfcraft.lib.stroke(cmds, ctx.upm * 0.03);
+            },
+            loc: {wght: 700},                           // variable fonts: pick an instance
+            codes: [72, 101, 108, 111],                 // optional: only these characters
+            name: {family: "My Hollow Font", copyright: "Modified with my tool."}
+          });
+          ret.buffer   // ArrayBuffer of the new .ttf
+        h3 What is kept
+        ul
+          li Glyph ids stay the same, so #[code GSUB] ( ligatures, alternates ), #[code GPOS] / #[code kern] ( kerning ), #[code OS/2] and other tables are copied as they are.
+          li Outlines are written as TrueType ( #[code glyf] ). CFF fonts are converted, cubic curves are approximated with quadratic ones.
+          li With #[code codes], glyphs reachable from those characters through #[code GSUB] are kept too; the rest become empty.
+        h3 What is dropped
+        ul
+          li Hinting ( #[code fpgm prep cvt] ), since the outlines are new.
+          li Variations ( #[code fvar gvar HVAR ...] ): a remade glyph has a different structure from the original, so the output is a static font at the location you pick. CFF2 variable fonts are not supported.
+          li Bitmap and SVG glyphs, which would cover the new outlines.
+        h3 Names
+        p The new font needs its own #[code name.family]. Most open fonts are under the #[a(href="https://openfontlicense.org") SIL Open Font License], which does not allow a modified font to use the original's Reserved Font Name. The original copyright and license stay in the name table.
+
+      footer
+        p MIT License · #[a(href="https://github.com/xlfont/craft") github.com/xlfont/craft] · Sample font: #[a(href="https://github.com/indestructible-type/Jost") Jost] by indestructible type*, #[a(href="assets/fonts/jost/OFL.txt") OFL]
+
+    script(src="assets/lib/@plotdb/opentype.js/main/dist/opentype.min.js")
+    script(src="assets/lib/pathkit-wasm/main/bin/pathkit.js")
+    script(src="assets/lib/paper/main/dist/paper-core.min.js")
+    script(src="assets/lib/@xlfont/craft/dev/index.js")
+    script(src="assets/lib/@xlfont/craft/dev/effects/pearl.js")
+    script(src="assets/lib/@xlfont/craft/dev/effects/hollow.js")
+    script(src="js/index.js")

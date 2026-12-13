@@ -1,0 +1,10 @@
+.*.swp
+node_modules
+*.log
+web/.view
+web/static/assets/lib
+web/static/index.html
+web/static/js
+web/static/css
+test/out
+/context/shared
