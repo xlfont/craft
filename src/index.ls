@@ -81,6 +81,12 @@ class Font
     else {[k, ((@otf.names[k2] or {}).en or '')] for k, k2 of {copyright: \copyright, family: \fontFamily, style: \fontSubfamily, version: \version, designer: \designer, license: \license, licenseURL: \licenseURL, description: \description}}
 
   variable: -> @axes.length > 0
+  # 字寬 ( 不讀外框 ). 分割字型 ( opentype.js 合併的 ) 沒載入的字讀外框會丟出例外, 只要字寬時用這個
+  advance: (gid, loc) ->
+    if @adv
+      if loc and @axes.length and (@hvar or @gvar) => return @outline(gid, loc).adv
+      return @adv[gid]
+    try @otf.glyphs.get(gid).advanceWidth or 0 catch => 0
   glyph-of: (code) -> @cmap[code] or 0
 
   # 外框 ( commands 的複本 ) 與字寬. loc: 可變字型的軸位置, 不給是預設位置
@@ -154,7 +160,7 @@ defaults = (e) -> {[n, v.value] for n, v of (e.params or {})}
 #   keep-notdef: .notdef ( gid 0 ) 維持原樣 ( 預設 true )
 #   tol: 三次曲線轉二次的誤差 ( 字型單位, 預設 upm / 1000 )
 #   batch: 每轉幾個字讓畫面更新一次 ( 預設 40 ), progress: (done, total) -> 每批呼叫
-# 回傳 {buffer: ArrayBuffer, family, glyphs ( 轉換的字形數 ), size}
+# 回傳 {buffer: ArrayBuffer, family, glyphs ( 轉換的字形數 ), size, errors ( 讀不到外框或效果出錯的字: [{gid, error}], 這些字是空的 )}
 make = (opt) ->
   {font} = opt
   e = if typeof(opt.effect) == \function => {run: opt.effect} else if typeof(opt.effect) == \string => effects[opt.effect] else opt.effect
@@ -179,20 +185,26 @@ make = (opt) ->
   code-of = {}
   for k, g of font.cmap => code-of[g] ?= +k
   out = new Array n
+  errors = []
   i = 0
   step = ->
     end = Math.min n, i + batch
     while i < end
       g = i++
-      if !want[g] => out[g] = {contours: [], adv: font.outline(g, loc).adv}; continue
-      {cmds, adv} = font.outline g, loc
-      cmds = if cmds.length and !(g == 0 and opt.keep-notdef != false) => e.run(cmds, {upm, adv, gid: g, code: code-of[g] ? (0x110000 + g), p: params, font}) else cmds
-      out[g] = {contours: cmds-to-contours(cmds, tol), adv}
+      if !want[g] => out[g] = {contours: [], adv: font.advance(g, loc)}; continue
+      # 讀不到外框 ( 分割字型沒載入的字 ) 或效果出錯的字: 空的, 記在 errors
+      try
+        {cmds, adv} = font.outline g, loc
+        cmds = if cmds.length and !(g == 0 and opt.keep-notdef != false) => e.run(cmds, {upm, adv, gid: g, code: code-of[g] ? (0x110000 + g), p: params, font}) else cmds
+        out[g] = {contours: cmds-to-contours(cmds, tol), adv}
+      catch err
+        errors.push {gid: g, error: err.message or "#err"}
+        out[g] = {contours: [], adv: font.advance(g, loc)}
     if opt.progress => opt.progress i, n
     if i < n => tick!then step else Promise.resolve!
   step!then ->
     buffer = assemble font, out, {name, loc, codes: opt.codes, want}
-    {buffer, family: name.family, glyphs: todo.length, size: buffer.byteLength}
+    {buffer, family: name.family, glyphs: todo.length, size: buffer.byteLength, errors}
 
 # 組成字型檔
 assemble = (font, out, {name, loc, codes, want}) ->

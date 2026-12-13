@@ -2862,6 +2862,21 @@
     Font.prototype.variable = function(){
       return this.axes.length > 0;
     };
+    Font.prototype.advance = function(gid, loc){
+      var e;
+      if (this.adv) {
+        if (loc && this.axes.length && (this.hvar || this.gvar)) {
+          return this.outline(gid, loc).adv;
+        }
+        return this.adv[gid];
+      }
+      try {
+        return this.otf.glyphs.get(gid).advanceWidth || 0;
+      } catch (e$) {
+        e = e$;
+        return 0;
+      }
+    };
     Font.prototype.glyphOf = function(code){
       return this.cmap[code] || 0;
     };
@@ -3006,7 +3021,7 @@
     return resultObj$;
   };
   make = function(opt){
-    var font, e, params, upm, tol, batch, loc, name, n, todo, gids, s, want, i$, len$, g, codeOf, k, ref$, out, i, step;
+    var font, e, params, upm, tol, batch, loc, name, n, todo, gids, s, want, i$, len$, g, codeOf, k, ref$, out, errors, i, step;
     font = opt.font;
     e = typeof opt.effect === 'function'
       ? {
@@ -3056,34 +3071,47 @@
       codeOf[g] == null && (codeOf[g] = +k);
     }
     out = new Array(n);
+    errors = [];
     i = 0;
     step = function(){
-      var end, g, ref$, cmds, adv;
+      var end, g, ref$, cmds, adv, err;
       end = Math.min(n, i + batch);
       while (i < end) {
         g = i++;
         if (!want[g]) {
           out[g] = {
             contours: [],
-            adv: font.outline(g, loc).adv
+            adv: font.advance(g, loc)
           };
           continue;
         }
-        ref$ = font.outline(g, loc), cmds = ref$.cmds, adv = ref$.adv;
-        cmds = cmds.length && !(g === 0 && opt.keepNotdef !== false) ? e.run(cmds, {
-          upm: upm,
-          adv: adv,
-          gid: g,
-          code: (ref$ = codeOf[g]) != null
-            ? ref$
-            : 0x110000 + g,
-          p: params,
-          font: font
-        }) : cmds;
-        out[g] = {
-          contours: cmdsToContours(cmds, tol),
-          adv: adv
-        };
+        try {
+          ref$ = font.outline(g, loc), cmds = ref$.cmds, adv = ref$.adv;
+          cmds = cmds.length && !(g === 0 && opt.keepNotdef !== false) ? e.run(cmds, {
+            upm: upm,
+            adv: adv,
+            gid: g,
+            code: (ref$ = codeOf[g]) != null
+              ? ref$
+              : 0x110000 + g,
+            p: params,
+            font: font
+          }) : cmds;
+          out[g] = {
+            contours: cmdsToContours(cmds, tol),
+            adv: adv
+          };
+        } catch (e$) {
+          err = e$;
+          errors.push({
+            gid: g,
+            error: err.message || err + ""
+          });
+          out[g] = {
+            contours: [],
+            adv: font.advance(g, loc)
+          };
+        }
       }
       if (opt.progress) {
         opt.progress(i, n);
@@ -3106,7 +3134,8 @@
         buffer: buffer,
         family: name.family,
         glyphs: todo.length,
-        size: buffer.byteLength
+        size: buffer.byteLength,
+        errors: errors
       };
     });
   };

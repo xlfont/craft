@@ -53,8 +53,9 @@ Outlines are lists of path commands, the same as `opentype.js`: `{type: "M" | "L
  - `xfcraft.open(src)`: `src` is an `ArrayBuffer` / `Uint8Array` of a ttf / otf file, or an `opentype.js` Font. Returns a font with:
    - `upm`, `count` ( number of glyphs ), `axes` ( `[{tag, min, def, max}]` ), `instances`, `names`, `cmap` ( `{code: gid}` )
    - `glyphOf(code)`: glyph id of a character
+   - `advance(gid, loc)`: advance width only
    - `outline(gid, loc)`: `{cmds, adv}` of a glyph, at an optional location of a variable font
- - `xfcraft.make(opt)`: make a new font. Resolves to `{buffer, family, glyphs, size}`. Options:
+ - `xfcraft.make(opt)`: make a new font. Resolves to `{buffer, family, glyphs, size, errors}`; `errors` lists glyphs ( `{gid, error}` ) whose outline couldn't be read or whose effect threw, which are left empty. Options:
    - `font`: from `open`
    - `effect`: a function `(cmds, ctx) -> cmds`, an effect object ( `{run, params}` ) or the key of a registered effect. `ctx`: `{upm, adv, gid, code, p, font}`; `p` is the params.
    - `params`: params of the effect, defaults to the `value` of each param
